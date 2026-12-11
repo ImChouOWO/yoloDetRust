@@ -232,8 +232,10 @@ class Installer:
         result = subprocess.run(
             [smi], env=self.env, capture_output=True, text=True, check=True
         )
-        match = re.search(r"CUDA Version:\s*(\d+)\.(\d+)", result.stdout)
-        available = tuple(map(int, match.groups())) if match else (0, 0)
+        match = re.search(r"CUDA (?:UMD )?Version:[ \t]*(\d+)\.(\d+)\b", result.stdout)
+        if not match:
+            raise RuntimeError("無法從 nvidia-smi 讀取 NVIDIA 驅動支援的 CUDA 版本。")
+        available = tuple(map(int, match.groups()))
         if available < required:
             raise RuntimeError(f"NVIDIA 驅動未支援 CUDA {label}；請先更新驅動。")
 

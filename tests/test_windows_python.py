@@ -60,6 +60,7 @@ $ErrorActionPreference = 'Stop'
 . $Helper
 $Cases = @(
     @{Version=@(3,10,0); Bits=64; Expected=$true},
+    @{Version=@(3,14,0); Bits=64; Expected=$true},
     @{Version=@(3,9,20); Bits=64; Expected=$false},
     @{Version=@(3,10,14); Bits=32; Expected=$false}
 )
@@ -89,6 +90,7 @@ foreach ($Case in $Cases) {
         fake = self.root / "metadata-python"
         for version, size, expected in [
             ((3, 10, 0), 8, 0),
+            ((3, 14, 0), 8, 0),
             ((3, 9, 20), 8, 1),
             ((3, 10, 14), 4, 1),
         ]:

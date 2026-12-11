@@ -156,9 +156,10 @@ class InstallationTests(unittest.TestCase):
                     self.assertTrue(any(runtime in c for c in commands))
                     self.assertFalse(any("/cpu" in arg for c in commands for arg in c))
 
-    def test_python310_is_accepted_but_python39_and_32bit_are_rejected(self):
+    def test_python_minimum_version_and_architecture(self):
         for version, bits, accepted in [
             ([3, 10, 0], 64, True),
+            ([3, 14, 0], 64, True),
             ([3, 9, 20], 64, False),
             ([3, 10, 14], 32, False),
         ]:
@@ -184,6 +185,33 @@ class InstallationTests(unittest.TestCase):
             installer.validate_driver()
             installer.selected = dict(self.info, version=[3, 13, 0])
             with self.assertRaisesRegex(RuntimeError, "13.0"):
+                installer.validate_driver()
+
+    def test_driver_accepts_cuda_umd_version_header(self):
+        installer = install.Installer()
+        result = SimpleNamespace(
+            stdout="NVIDIA-SMI 621.47   KMD Version: 621.47   CUDA UMD Version: 13.5"
+        )
+        with (
+            patch.object(install.sys, "platform", "win32"),
+            patch.object(installer, "which", return_value="nvidia-smi"),
+            patch.object(install.subprocess, "run", return_value=result),
+        ):
+            for python_version in ([3, 10, 11], [3, 13, 0]):
+                with self.subTest(python_version=python_version):
+                    installer.selected = dict(self.info, version=python_version)
+                    installer.validate_driver()
+
+    def test_driver_reports_unreadable_cuda_version(self):
+        installer = install.Installer()
+        installer.selected = self.info
+        result = SimpleNamespace(stdout="CUDA UMD Version: N/A")
+        with (
+            patch.object(install.sys, "platform", "linux"),
+            patch.object(installer, "which", return_value="nvidia-smi"),
+            patch.object(install.subprocess, "run", return_value=result),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "無法從 nvidia-smi 讀取"):
                 installer.validate_driver()
 
     def test_python310_gpu_validation_uses_cuda12(self):
