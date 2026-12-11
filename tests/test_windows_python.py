@@ -60,6 +60,7 @@ $ErrorActionPreference = 'Stop'
 . $Helper
 $Cases = @(
     @{Version=@(3,10,0); Bits=64; Expected=$true},
+    @{Version=@(3,14,0); Bits=64; Expected=$true},
     @{Version=@(3,9,20); Bits=64; Expected=$false},
     @{Version=@(3,10,14); Bits=32; Expected=$false}
 )
@@ -89,6 +90,7 @@ foreach ($Case in $Cases) {
         fake = self.root / "metadata-python"
         for version, size, expected in [
             ((3, 10, 0), 8, 0),
+            ((3, 14, 0), 8, 0),
             ((3, 9, 20), 8, 1),
             ((3, 10, 14), 4, 1),
         ]:
@@ -159,7 +161,7 @@ try {
             [powershell, "-NoProfile", "-File", str(self.root / "install.ps1")],
             input="y\n",
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=10,
         )
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
@@ -191,7 +193,7 @@ try {
             ],
             input=f"n\n{python}\n",
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=15,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -215,7 +217,7 @@ try {
             [powershell, "-NoProfile", "-File", str(self.root / "install.ps1")],
             input="n\n/missing/python.exe\ny\n",
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=10,
         )
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)

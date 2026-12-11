@@ -53,14 +53,14 @@ class RepositoryTests(unittest.TestCase):
             shutil.copyfile(ROOT / ".gitignore", root / ".gitignore")
             subprocess.run(["git", "init", "--quiet", folder], check=True)
             result = subprocess.run(
-                ["git", "check-ignore", "--no-index", "--stdin"],
+                ["git", "check-ignore", "--no-index", "--stdin", "-z"],
                 cwd=root,
-                input="\n".join(ignored + public) + "\n",
-                text=True,
+                input=("\0".join(ignored + public) + "\0").encode("utf-8"),
                 capture_output=True,
                 check=True,
             )
-        self.assertEqual(set(result.stdout.splitlines()), set(ignored))
+        ignored_paths = result.stdout.decode("utf-8").removesuffix("\0").split("\0")
+        self.assertEqual(set(ignored_paths), set(ignored))
 
     def test_install_creates_configs_without_overwriting_local_settings(self):
         with tempfile.TemporaryDirectory() as folder:

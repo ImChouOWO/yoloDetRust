@@ -98,16 +98,27 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(installer.python, Path(info["executable"]))
 
     def test_mismatched_venv_is_backed_up_without_deleting_data(self):
+        self.assert_venv_backed_up(incomplete=False)
+
+    def test_incomplete_venv_is_backed_up_without_deleting_data(self):
+        self.assert_venv_backed_up(incomplete=True)
+
+    def assert_venv_backed_up(self, *, incomplete):
         installer = install.Installer()
         installer.selected = self.info
         installer.python = self.root / ".venv/bin/python"
         installer.python.parent.mkdir(parents=True)
+        installer.python.touch()
+        current = dict(self.info)
+        if not incomplete:
+            activation = "Activate.ps1" if sys.platform == "win32" else "activate"
+            installer.python.with_name(activation).touch()
+            current["base_executable"] = str(self.root / "other-python")
         original = self.root / ".venv/keep.txt"
         original.write_text("keep this environment")
         with (
             patch.object(install, "ROOT", self.root),
-            patch.object(install, "probe_python", return_value=None),
-            patch.object(installer, "ensure_uv", return_value="uv"),
+            patch.object(install, "probe_python", return_value=current),
             patch.object(installer, "run") as run,
             patch.object(
                 install.subprocess, "run", return_value=SimpleNamespace(returncode=0)
@@ -118,7 +129,31 @@ class InstallationTests(unittest.TestCase):
         backups = list(self.root.glob(".venv.backup-*"))
         self.assertEqual(len(backups), 1)
         self.assertEqual((backups[0] / "keep.txt").read_text(), "keep this environment")
-        self.assertIn(self.info["executable"], run.call_args.args)
+        run.assert_called_once_with(
+            self.info["executable"], "-m", "venv", self.root / ".venv"
+        )
+
+    def test_matching_venv_repairs_pip_with_ensurepip(self):
+        installer = install.Installer()
+        installer.selected = self.info
+        installer.python = self.root / ".venv/bin/python"
+        installer.python.parent.mkdir(parents=True)
+        installer.python.touch()
+        activation = "Activate.ps1" if sys.platform == "win32" else "activate"
+        installer.python.with_name(activation).touch()
+        with (
+            patch.object(install, "ROOT", self.root),
+            patch.object(install, "probe_python", return_value=self.info),
+            patch.object(installer, "run") as run,
+            patch.object(
+                install.subprocess, "run", return_value=SimpleNamespace(returncode=1)
+            ),
+        ):
+            installer.prepare_python()
+        run.assert_called_once_with(
+            installer.python, "-m", "ensurepip", "--upgrade", "--default-pip"
+        )
+        self.assertFalse(list(self.root.glob(".venv.backup-*")))
 
     def test_all_platforms_force_the_correct_gpu_torch_source(self):
         profiles = [([3, 10, 14], "cu128"), ([3, 13, 0], "cu130")]
@@ -156,9 +191,10 @@ class InstallationTests(unittest.TestCase):
                     self.assertTrue(any(runtime in c for c in commands))
                     self.assertFalse(any("/cpu" in arg for c in commands for arg in c))
 
-    def test_python310_is_accepted_but_python39_and_32bit_are_rejected(self):
+    def test_python_minimum_version_and_architecture(self):
         for version, bits, accepted in [
             ([3, 10, 0], 64, True),
+            ([3, 14, 0], 64, True),
             ([3, 9, 20], 64, False),
             ([3, 10, 14], 32, False),
         ]:
@@ -184,6 +220,33 @@ class InstallationTests(unittest.TestCase):
             installer.validate_driver()
             installer.selected = dict(self.info, version=[3, 13, 0])
             with self.assertRaisesRegex(RuntimeError, "13.0"):
+                installer.validate_driver()
+
+    def test_driver_accepts_cuda_umd_version_header(self):
+        installer = install.Installer()
+        result = SimpleNamespace(
+            stdout="NVIDIA-SMI 621.47   KMD Version: 621.47   CUDA UMD Version: 13.5"
+        )
+        with (
+            patch.object(install.sys, "platform", "win32"),
+            patch.object(installer, "which", return_value="nvidia-smi"),
+            patch.object(install.subprocess, "run", return_value=result),
+        ):
+            for python_version in ([3, 10, 11], [3, 13, 0]):
+                with self.subTest(python_version=python_version):
+                    installer.selected = dict(self.info, version=python_version)
+                    installer.validate_driver()
+
+    def test_driver_reports_unreadable_cuda_version(self):
+        installer = install.Installer()
+        installer.selected = self.info
+        result = SimpleNamespace(stdout="CUDA UMD Version: N/A")
+        with (
+            patch.object(install.sys, "platform", "linux"),
+            patch.object(installer, "which", return_value="nvidia-smi"),
+            patch.object(install.subprocess, "run", return_value=result),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "無法從 nvidia-smi 讀取"):
                 installer.validate_driver()
 
     def test_python310_gpu_validation_uses_cuda12(self):
