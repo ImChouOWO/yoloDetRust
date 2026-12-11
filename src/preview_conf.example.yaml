@@ -1,0 +1,55 @@
+# 可提交的設定範例；安裝器複製為 preview_conf.yaml，本機設定不納入 Git。
+# 路徑皆相對於本設定檔，與啟動時的工作目錄無關。
+model:
+  path: weights/best.onnx
+  task: auto                 # auto | detect | segment
+  input_size: [640, 640]      # [width, height]；固定尺寸必須與模型一致
+  output_format: dense       # [1,4+C+M,N]，由 Rust 執行 NMS
+  # names: [person, car]      # 預設讀取 ONNX metadata；自訂模型可覆寫
+  # num_classes: 80          # 無 names metadata 的 dense 模型須指定
+
+runtime:
+  interactive: true         # v + Enter 切換預覽；q + Enter 結束
+  log_level: info           # trace | debug | info | warn | error
+  device: auto               # Linux/Windows → cuda；macOS → coreml
+  device_id: 0
+  allow_cpu_fallback: false  # 後端註冊或模型建立失敗時，是否整體改用 CPU
+  intra_threads: 0           # 0 交由 ONNX Runtime 決定
+  coreml_compute_units: cpu_and_gpu  # cpu_and_gpu | all | cpu_and_neural_engine
+  profiling_path: null       # 例如 ../output/ort-profile；輸出算子執行後端與耗時
+  coreml_cache_directory: ../output/.coreml-cache
+  library_path: null         # ONNX Runtime 1.22+ 動態函式庫；或設定 ORT_DYLIB_PATH
+
+input:
+  # 所有輸入模式開啟／讀取失敗都會等 5 秒重試；Ctrl+C 或 q + Enter 可停止。
+  # 正常讀完檔案會結束；因錯誤重開檔案時從頭讀取，對外幀號仍持續遞增。
+  kind: stream                # image | directory | video | camera | stream
+  source: rtsp://127.0.0.1:8554/camera
+  recursive: false           # directory 專用
+  frame_stride: 1            # 每 N 幀執行一次推論；1 表示不跳幀
+  max_frames: null            # 最多推論幀數；null 處理完整影片／持續串流
+  fps: null                  # null 沿用來源 FPS；指定時由 FFmpeg 重取樣
+  rtsp_transport: tcp        # tcp | udp，僅作用於 RTSP
+  timeout_seconds: 10         # 網路讀取逾時秒數；發現錯誤後另等 5 秒重試
+  camera_format: auto        # auto | avfoundation | dshow | v4l2
+  camera_size: [1280, 720]   # USB／擷取卡的 [寬, 高]，須為裝置支援的解析度
+  camera_fps: 30.0           # USB／擷取卡的擷取 FPS，須為裝置支援的速率
+
+postprocess:
+  confidence: 0.25
+  iou: 0.7                   # 只作用於 dense 的 NMS
+  max_detections: 300
+  classes: []                # 空陣列保留所有類別
+  agnostic_nms: false
+  mask_threshold: 0.5
+
+output:
+  directory: ../output
+  save_json: true             # 每個執行資料夾內的 results.jsonl
+  save_images: true
+  save_video: false           # video/camera/stream 專用，不包含音軌
+  preview: true             # FFplay 預覽；終端機 v + Enter 切換
+  mask_alpha: 0.4
+  ffmpeg: ffmpeg
+  ffprobe: ffprobe
+  ffplay: ffplay

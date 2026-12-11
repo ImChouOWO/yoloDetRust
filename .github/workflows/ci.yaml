@@ -1,0 +1,37 @@
+name: Rust
+on: [push, pull_request]
+jobs:
+  check:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  installer:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ['3.10', '3.13']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -B -m unittest discover -s tests -v
+      - name: Unix installer plan
+        if: runner.os != 'Windows'
+        shell: bash
+        run: ./install.sh --dry-run --python "$(python -c 'import sys; print(sys.executable)')" --venv
+      - name: Windows installer plan
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./install.ps1 -DryRun -Python (Get-Command python).Source -Venv

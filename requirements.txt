@@ -1,0 +1,10 @@
+# 版本由所選 Python 的 pip 決定；GPU PyTorch 由安裝器先行安裝。
+PyYAML
+numpy
+opencv-python
+ultralytics
+onnx
+
+# 同一環境只使用一種 ORT distribution，避免模組互相覆蓋。
+onnxruntime ; sys_platform == "darwin"
+onnxruntime-gpu[cuda,cudnn] ; sys_platform == "linux" or sys_platform == "win32"

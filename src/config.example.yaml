@@ -1,0 +1,48 @@
+# 可提交的設定範例；安裝器複製為 config.yaml，本機設定不納入 Git。
+# main 專用：mode 可選 file / rtsp / usb；相對路徑以 src/ 為基準。
+model:
+  path: weights/best.onnx
+  task: auto
+  input_size:
+  - 640
+  - 640
+  output_format: dense
+runtime:
+  device: auto
+  device_id: 0
+  allow_cpu_fallback: false
+  intra_threads: 0
+  coreml_compute_units: cpu_and_gpu
+  coreml_cache_directory: ../output/.coreml-cache
+  library_path: null
+input:
+  # 所有模式開啟／讀取失敗都會等待 5 秒後重試，直到恢復或 Ctrl+C。
+  # 正常讀完檔案會結束；檔案讀取錯誤重開時會從頭讀取。
+  # 輸入方式：file=圖片／影片；rtsp=網路串流；usb=攝影機／HDMI 擷取卡。
+  mode: rtsp
+  # file 填檔案路徑（相對 src/）；rtsp 填完整 rtsp:// 或 rtsps:// URL；usb 不使用此欄位。
+  source: rtsp://127.0.0.1:8554/camera
+  # usb 模式只讀取目前作業系統的裝置設定；COM1 等序列埠不適用。
+  usb:
+    # AVFoundation 裝置索引或名稱，例如 "0"；可用 ffmpeg 列舉裝置。
+    macos: '0'
+    # DirectShow 影像裝置名稱，例如 "USB Video"，程式會自動補上 video=。
+    windows: USB Video
+    # V4L2 裝置路徑，例如 /dev/video0；可改用 /dev/v4l/by-id/ 下的穩定路徑。
+    linux: /dev/video0
+  # USB 擷取解析度 [寬, 高]，單位像素；須為裝置支援的模式。
+  camera_size:
+  - 1280
+  - 720
+  # USB 裝置擷取 FPS；須為裝置支援的值，與下方輸出重採樣 fps 不同。
+  camera_fps: 30.0
+  # null 沿用來源 FPS；正數會重採樣影格（可能捨棄或複製幀），不代表模型保證達到此速度。
+  fps: null
+  # RTSP 傳輸協定：tcp 或 udp；與辨識結果的 TCP 6020 通道互相獨立。
+  rtsp_transport: tcp
+  # 網路讀取逾時秒數；判定來源失敗後，再固定等待 5 秒重試，不是總重試間隔。
+  timeout_seconds: 10
+tcp:
+  host: 127.0.0.1
+  port: 6020
+log_enabled: true
