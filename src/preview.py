@@ -34,7 +34,7 @@ def report_timings(directory, summary):
     count = 0
     randomizer = random.Random(0)
     # 串流可能長時間執行；平均值完整累計，P95 使用固定容量抽樣，避免載入整份 JSONL。
-    with (directory / "results.jsonl").open() as file:
+    with (directory / "results.jsonl").open(encoding="utf-8") as file:
         for index, line in enumerate(file):
             if index < skip or not line.strip():
                 continue
@@ -61,7 +61,7 @@ def report_timings(directory, summary):
 
 
 def report(directory):
-    summary = json.loads((directory / "summary.json").read_text())
+    summary = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
     seconds = summary["elapsed_seconds"]
     fps = summary["processed_frames"] / seconds if seconds > 0 else 0
     print(
@@ -100,7 +100,7 @@ def main():
         raise ValueError(
             "找不到 Rust 執行檔，請先在專案根目錄執行 cargo build --release --locked。"
         )
-    config = yaml.safe_load(config_path.read_text())
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     if not isinstance(config, dict):
         raise ValueError(f"設定檔必須包含 YAML 欄位：{config_path}")
     environment = runtime_environment()
@@ -115,7 +115,7 @@ def main():
         cwd=ROOT,
         env=environment,
         stdout=subprocess.PIPE,
-        text=True,
+        encoding="utf-8",
     )
     previous_handler = signal.signal(signal.SIGINT, lambda *_: None)
     try:

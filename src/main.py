@@ -20,7 +20,7 @@ def main():
     if len(sys.argv) != 1:
         raise ValueError("請直接執行 main，所有參數請修改 src/config.yaml。")
     config_path = ROOT / "src/config.yaml"
-    config = yaml.safe_load(config_path.read_text())
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     if not isinstance(config, dict):
         raise ValueError("src/config.yaml 必須是 YAML 物件。")
     binary = (

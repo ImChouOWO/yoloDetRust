@@ -147,7 +147,7 @@ def draw_detections(frame, res):
 
 
 def render():
-    config = yaml.safe_load(CONFIG.read_text())
+    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     input_config = config["input"]
     if input_config["mode"] != "rtsp":
         raise ValueError("此 Python 預覽使用 RTSP，請將 input.mode 設為 rtsp。")
