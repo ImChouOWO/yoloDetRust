@@ -138,36 +138,16 @@ class Installer:
             flush=True,
         )
 
-    def ensure_uv(self):
-        uv = self.which("uv")
-        if uv:
-            return uv
-        self.env.update(
-            UV_UNMANAGED_INSTALL=str(TOOLS / "bin"),
-            UV_PYTHON_INSTALL_DIR=str(TOOLS / "python"),
-            UV_CACHE_DIR=str(TOOLS / "uv-cache"),
-        )
-        if sys.platform == "win32":
-            script = self.download("https://astral.sh/uv/install.ps1", "install-uv.ps1")
-            self.run(
-                "powershell",
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                script,
-            )
-        else:
-            script = self.download("https://astral.sh/uv/install.sh", "install-uv.sh")
-            self.run("sh", script)
-        return str(TOOLS / "bin" / ("uv.exe" if sys.platform == "win32" else "uv"))
-
     def prepare_python(self):
         if self.use_venv:
             folder = ROOT / ".venv"
+            activate = self.python.with_name(
+                "Activate.ps1" if sys.platform == "win32" else "activate"
+            )
             current = probe_python(self.python) if self.python.is_file() else None
             same = (
                 current
+                and activate.is_file()
                 and current["version"] == self.selected["version"]
                 and Path(current["base_executable"]).resolve()
                 == Path(self.selected["executable"]).resolve()
@@ -182,23 +162,16 @@ class Installer:
                         f".venv.backup-{datetime.now():%Y%m%d-%H%M%S}-{index}"
                     )
                     index += 1
-                print(f"既有 .venv 不符所選 Python，保留為 {backup.name}")
+                print(f"既有 .venv 不完整或不符所選 Python，保留為 {backup.name}")
                 if not self.dry_run:
                     folder.rename(backup)
             if not same:
-                uv = self.ensure_uv()
-                self.run(
-                    uv,
-                    "venv",
-                    "--seed",
-                    "--no-python-downloads",
-                    "--python",
-                    self.selected["executable"],
-                    folder,
-                )
+                self.run(self.selected["executable"], "-m", "venv", folder)
         pip = (
             subprocess.run(
-                [str(self.python), "-m", "pip", "--version"], capture_output=True
+                [str(self.python), "-m", "pip", "--version"],
+                env=self.env,
+                capture_output=True,
             )
             if not self.dry_run
             else None
@@ -210,8 +183,7 @@ class Installer:
                 )
                 self.run(self.python, script, "--user")
             else:
-                uv = self.ensure_uv()
-                self.run(uv, "pip", "install", "--python", self.python, "pip")
+                self.run(self.python, "-m", "ensurepip", "--upgrade", "--default-pip")
 
     def pip(self, *arguments):
         command = [self.python, "-m", "pip", "install"]

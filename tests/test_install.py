@@ -98,16 +98,27 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(installer.python, Path(info["executable"]))
 
     def test_mismatched_venv_is_backed_up_without_deleting_data(self):
+        self.assert_venv_backed_up(incomplete=False)
+
+    def test_incomplete_venv_is_backed_up_without_deleting_data(self):
+        self.assert_venv_backed_up(incomplete=True)
+
+    def assert_venv_backed_up(self, *, incomplete):
         installer = install.Installer()
         installer.selected = self.info
         installer.python = self.root / ".venv/bin/python"
         installer.python.parent.mkdir(parents=True)
+        installer.python.touch()
+        current = dict(self.info)
+        if not incomplete:
+            activation = "Activate.ps1" if sys.platform == "win32" else "activate"
+            installer.python.with_name(activation).touch()
+            current["base_executable"] = str(self.root / "other-python")
         original = self.root / ".venv/keep.txt"
         original.write_text("keep this environment")
         with (
             patch.object(install, "ROOT", self.root),
-            patch.object(install, "probe_python", return_value=None),
-            patch.object(installer, "ensure_uv", return_value="uv"),
+            patch.object(install, "probe_python", return_value=current),
             patch.object(installer, "run") as run,
             patch.object(
                 install.subprocess, "run", return_value=SimpleNamespace(returncode=0)
@@ -118,7 +129,31 @@ class InstallationTests(unittest.TestCase):
         backups = list(self.root.glob(".venv.backup-*"))
         self.assertEqual(len(backups), 1)
         self.assertEqual((backups[0] / "keep.txt").read_text(), "keep this environment")
-        self.assertIn(self.info["executable"], run.call_args.args)
+        run.assert_called_once_with(
+            self.info["executable"], "-m", "venv", self.root / ".venv"
+        )
+
+    def test_matching_venv_repairs_pip_with_ensurepip(self):
+        installer = install.Installer()
+        installer.selected = self.info
+        installer.python = self.root / ".venv/bin/python"
+        installer.python.parent.mkdir(parents=True)
+        installer.python.touch()
+        activation = "Activate.ps1" if sys.platform == "win32" else "activate"
+        installer.python.with_name(activation).touch()
+        with (
+            patch.object(install, "ROOT", self.root),
+            patch.object(install, "probe_python", return_value=self.info),
+            patch.object(installer, "run") as run,
+            patch.object(
+                install.subprocess, "run", return_value=SimpleNamespace(returncode=1)
+            ),
+        ):
+            installer.prepare_python()
+        run.assert_called_once_with(
+            installer.python, "-m", "ensurepip", "--upgrade", "--default-pip"
+        )
+        self.assertFalse(list(self.root.glob(".venv.backup-*")))
 
     def test_all_platforms_force_the_correct_gpu_torch_source(self):
         profiles = [([3, 10, 14], "cu128"), ([3, 13, 0], "cu130")]

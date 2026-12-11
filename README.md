@@ -135,7 +135,7 @@ Windows PowerShell：
 | 項目 | 安裝方式 |
 | --- | --- |
 | Python 套件 | requirements 不鎖版本，由所選 Python 的 pip 選擇相容版本 |
-| venv | 相容時沿用；版本不同時備份原 `.venv`，再以既有 Python 建立新環境 |
+| venv | 由所選 Python 的標準函式庫建立並準備 pip；相容時沿用，版本不同或環境不完整時備份原 `.venv` |
 | PyTorch GPU | macOS 使用 MPS；Linux／Windows 的 Python 3.10 使用 cu128，較新 Python 使用 cu130 |
 | ONNX Runtime | macOS 使用 Core ML；Linux／Windows 使用 GPU distribution 與 CUDA／cuDNN 執行庫 |
 | 原生工具 | FFmpeg／FFprobe／FFplay、libx264 與平台編譯工具 |
@@ -143,7 +143,7 @@ Windows PowerShell：
 | 設定檔 | 缺少本機 YAML 時，由對應 `*.example.yaml` 建立；既有設定不覆寫 |
 | 驗證與紀錄 | pip check、GPU 實際運算、FFmpeg 編碼與設定檢查；成功後產生 `system.json` |
 
-macOS GPU 安裝使用原生 arm64 Python。NVIDIA 驅動須支援對應 CUDA 版本；安裝器不安裝驅動或完整 CUDA Toolkit。首次缺少 Apple Command Line Tools 時需先完成系統安裝視窗；Windows 需要 winget。部分 Linux 套件來源可能未提供完整 FFmpeg／FFplay／libx264。
+macOS GPU 安裝使用原生 arm64 Python。NVIDIA 驅動須支援對應 CUDA 版本；安裝器不安裝驅動或完整 CUDA Toolkit。首次缺少 Apple Command Line Tools 時需先完成系統安裝視窗；Windows 需要 winget。使用 Debian／Ubuntu 的系統 Python 建立 venv 時，需要對應版本的 `python3-venv` 套件。部分 Linux 套件來源可能未提供完整 FFmpeg／FFplay／libx264。
 
 ### 3. 準備模型與來源
 
