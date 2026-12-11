@@ -161,7 +161,7 @@ try {
             [powershell, "-NoProfile", "-File", str(self.root / "install.ps1")],
             input="y\n",
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=10,
         )
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
@@ -193,7 +193,7 @@ try {
             ],
             input=f"n\n{python}\n",
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=15,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -217,7 +217,7 @@ try {
             [powershell, "-NoProfile", "-File", str(self.root / "install.ps1")],
             input="n\n/missing/python.exe\ny\n",
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             timeout=10,
         )
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
